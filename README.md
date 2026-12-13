@@ -8,8 +8,7 @@ Demo project for building an API with [FastAPI](https://fastapi.tiangolo.com/).
 - [Pydantic](https://docs.pydantic.dev/)
 - [Uvicorn](https://www.uvicorn.org/) / [Gunicorn](https://gunicorn.org/)
 - [SQLite](https://docs.python.org/3/library/sqlite3.html) (todos persistence)
-- [HTTPX](https://www.python-httpx.org/) (Open Library books client)
-- [HTTPX2](https://pypi.org/project/httpx2/) (used by Starlette's `TestClient` in tests)
+- [HTTPX2](https://pypi.org/project/httpx2/) (Open Library client and Starlette test client)
 - Standard library `logging` (structured JSON output)
 - [uv](https://docs.astral.sh/uv/) (package management)
 
@@ -66,12 +65,12 @@ automatically.
 
 ### Book lookup
 
-`books/api.py` sends an asynchronous HTTPX request to Open Library with a
+`books/api.py` sends an asynchronous HTTPX2 request to Open Library with a
 10-second timeout per network operation. It extracts the matching ISBN
 entry and the router validates it against `Book`. Books are never stored.
 A missing ISBN returns 404. Upstream HTTP errors, connection failures and
 invalid responses return 502. Timeouts return 504.
-Tests use RESPX to simulate Open Library without network access.
+Tests use `httpx2.MockTransport` to simulate Open Library without network access.
 
 ## Running in Docker
 

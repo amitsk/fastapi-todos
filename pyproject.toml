@@ -12,7 +12,7 @@ dependencies = [
     "pydantic>=2",
     "uvicorn[standard]",
     "gunicorn",
-    "httpx[http2]",
+    "httpx2[http2]",
 ]
 
 [project.scripts]
@@ -24,11 +24,9 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
-    "httpx2",
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
-    "respx>=0.23.1",
     "ruff",
     "ty>=0.0.69",
 ]

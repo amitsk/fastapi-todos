@@ -1,19 +1,23 @@
 from collections.abc import Mapping
 from typing import Any
 
-import httpx
-from httpx import Timeout
+import httpx2
 
 # https://openlibrary.org/api/books?bibkeys=ISBN%3A0201558025&format=json&jscmd=data
 BASE_URL = "https://openlibrary.org/api/books"
 
 
 class BooksApi:
-    books_timeout = Timeout(timeout=10.0)
+    def __init__(self, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+        self.transport = transport
+
+    books_timeout = httpx2.Timeout(10.0)
 
     async def fetch_book_details(self, isbn: str) -> Mapping[str, Any] | None:
         book_params = {"bibkeys": f"ISBN:{isbn}", "format": "json", "jscmd": "data"}
-        async with httpx.AsyncClient(timeout=self.books_timeout, http2=True) as client:
+        async with httpx2.AsyncClient(
+            timeout=self.books_timeout, http2=True, transport=self.transport
+        ) as client:
             resp = await client.get(BASE_URL, params=book_params)
             resp.raise_for_status()
             payload = resp.json()

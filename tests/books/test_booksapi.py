@@ -1,6 +1,5 @@
-import httpx
+import httpx2
 import pytest
-import respx
 from fastapi.testclient import TestClient
 
 from fastapi_todos.books.api import BASE_URL, BooksApi
@@ -29,31 +28,33 @@ BOOK_PAYLOAD = {
 }
 
 
-@pytest.mark.asyncio
-@respx.mock
-async def test_fetch_book_details_success():
-    route = respx.get(BASE_URL).mock(
-        return_value=httpx.Response(
-            200,
-            json={f"ISBN:{ISBN}": BOOK_PAYLOAD},
-        )
-    )
+def mock_books_api(upstream, isbn=ISBN):
+    def handle(request):
+        assert request.method == "GET"
+        assert str(request.url).split("?")[0] == BASE_URL
+        assert dict(request.url.params) == {
+            "bibkeys": f"ISBN:{isbn}",
+            "format": "json",
+            "jscmd": "data",
+        }
+        if isinstance(upstream, Exception):
+            raise upstream
+        return upstream
 
-    booksapi = BooksApi()
+    return BooksApi(transport=httpx2.MockTransport(handle))
+
+
+async def test_fetch_book_details_success():
+    booksapi = mock_books_api(httpx2.Response(200, json={f"ISBN:{ISBN}": BOOK_PAYLOAD}))
     book = await booksapi.fetch_book_details(ISBN)
 
-    assert route.called
     assert book is not None
     assert book["title"] == "Concrete mathematics"
     assert book["isbn"] == ISBN
 
 
-@pytest.mark.asyncio
-@respx.mock
 async def test_fetch_book_details_not_found():
-    respx.get(BASE_URL).mock(return_value=httpx.Response(200, json={}))
-
-    booksapi = BooksApi()
+    booksapi = mock_books_api(httpx2.Response(200, json={}), "0000000000")
     book = await booksapi.fetch_book_details("0000000000")
 
     assert book is None
@@ -62,22 +63,17 @@ async def test_fetch_book_details_not_found():
 @pytest.mark.parametrize(
     ("upstream", "expected"),
     [
-        (httpx.Response(200, json={f"ISBN:{ISBN}": BOOK_PAYLOAD}), 200),
-        (httpx.Response(200, json={}), 404),
-        (httpx.Response(503), 502),
-        (httpx.Response(200, text="invalid"), 502),
-        (httpx.Response(200, json={f"ISBN:{ISBN}": {}}), 502),
-        (httpx.ConnectError("offline"), 502),
-        (httpx.ReadTimeout("slow"), 504),
+        (httpx2.Response(200, json={f"ISBN:{ISBN}": BOOK_PAYLOAD}), 200),
+        (httpx2.Response(200, json={}), 404),
+        (httpx2.Response(503), 502),
+        (httpx2.Response(200, text="invalid"), 502),
+        (httpx2.Response(200, json={f"ISBN:{ISBN}": {}}), 502),
+        (httpx2.ConnectError("offline"), 502),
+        (httpx2.ReadTimeout("slow"), 504),
     ],
 )
-@respx.mock
-def test_book_endpoint(upstream, expected):
-    route = respx.get(BASE_URL, params={"bibkeys": f"ISBN:{ISBN}"})
-    if isinstance(upstream, Exception):
-        route.mock(side_effect=upstream)
-    else:
-        route.mock(return_value=upstream)
+def test_book_endpoint(upstream, expected, monkeypatch):
+    monkeypatch.setattr("fastapi_todos.books.routers.books_api", mock_books_api(upstream))
     with TestClient(app) as client:
         response = client.get(f"/books/{ISBN}")
     assert response.status_code == expected
