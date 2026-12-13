@@ -5,7 +5,7 @@ metadata:
   labels:
     app: fastapi-todos
 spec:
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: fastapi-todos

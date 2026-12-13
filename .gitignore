@@ -139,3 +139,4 @@ db.json.lock
 .pytype/**
 .vscode/
 .idea/
+todos.sqlite3*

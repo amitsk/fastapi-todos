@@ -12,13 +12,12 @@ from fastapi_todos.todos.routers import todos_router
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """A client whose requests hit a TodoDB backed by a temp file."""
-    database = TodoDB(db_path=str(tmp_path / "todos.json"))
+    database = TodoDB(db_path=str(tmp_path / "todos.sqlite3"))
     monkeypatch.setattr("fastapi_todos.todos.routers.db", database)
     app = FastAPI()
     app.include_router(todos_router, prefix="/todos", tags=["todos"])
     with TestClient(app) as test_client:
         yield test_client
-    database.close()
 
 
 def test_created_todo_is_returned_with_201(client: TestClient) -> None:
@@ -52,14 +51,12 @@ def test_todo_created_by_one_request_survives_into_the_next(client: TestClient) 
     assert client.get(f"/todos/{second['todo_id']}").status_code == 200
 
 
-def test_todo_written_through_the_api_persists_to_disk(
-    client: TestClient, tmp_path: Path
-) -> None:
-    db_file = tmp_path / "todos.json"
+def test_todo_written_through_the_api_persists_to_disk(client: TestClient, tmp_path: Path) -> None:
+    db_file = tmp_path / "todos.sqlite3"
     client.post("/todos/", json={"name": "durable through api"})
 
     assert db_file.stat().st_size > 0
-    assert "durable through api" in db_file.read_text()
+    assert TodoDB(db_file).find_todo(1).name == "durable through api"
 
 
 def test_unknown_todo_returns_404(client: TestClient) -> None:
@@ -87,9 +84,7 @@ def test_delete_returns_204_with_no_body(client: TestClient) -> None:
 def test_update_changes_the_stored_todo(client: TestClient) -> None:
     created = client.post("/todos/", json={"name": "before"}).json()
 
-    response = client.put(
-        f"/todos/{created['todo_id']}", json={"name": "after", "completed": True}
-    )
+    response = client.put(f"/todos/{created['todo_id']}", json={"name": "after", "completed": True})
 
     assert response.status_code == 200
     assert client.get(f"/todos/{created['todo_id']}").json() == {

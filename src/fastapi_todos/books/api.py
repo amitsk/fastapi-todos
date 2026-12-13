@@ -1,11 +1,8 @@
-import logging
 from collections.abc import Mapping
 from typing import Any
 
 import httpx
 from httpx import Timeout
-
-logger = logging.getLogger(__name__)
 
 # https://openlibrary.org/api/books?bibkeys=ISBN%3A0201558025&format=json&jscmd=data
 BASE_URL = "https://openlibrary.org/api/books"
@@ -18,11 +15,14 @@ class BooksApi:
         book_params = {"bibkeys": f"ISBN:{isbn}", "format": "json", "jscmd": "data"}
         async with httpx.AsyncClient(timeout=self.books_timeout, http2=True) as client:
             resp = await client.get(BASE_URL, params=book_params)
-            if resp.is_success:
-                resp_json = resp.json()
-                book = resp_json.get(f"ISBN:{isbn}")
-                if book is not None:
-                    return {**book, "isbn": isbn}
-
-            logger.info("No record found for ISBN %s", isbn)
-            return None
+            resp.raise_for_status()
+            payload = resp.json()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid Open Library response")
+            key = f"ISBN:{isbn}"
+            if key not in payload:
+                return None
+            book = payload[key]
+            if not isinstance(book, dict):
+                raise ValueError("Invalid book record")
+            return {**book, "isbn": isbn}

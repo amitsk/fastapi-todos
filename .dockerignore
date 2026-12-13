@@ -28,7 +28,7 @@ coverage_html_report
 .pytest_cache
 .tox
 
-# Local runtime state: the container writes its own db.json
+# Local runtime state: the container creates its own SQLite database
 db.json
 db.json.lock
 
@@ -41,3 +41,11 @@ Makefile
 mise.toml
 Dockerfile
 .dockerignore
+
+.aws
+.codex
+.agents
+.env
+db.json.*.tmp
+
+todos.sqlite3*

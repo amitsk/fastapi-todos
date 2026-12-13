@@ -43,7 +43,7 @@ typecheck: ## run ty type checker
 	$(UV) run ty check src/
 
 test: ## run tests with coverage
-	$(UV) run python -m pytest --cov=fastapi_todos tests/ --print
+	$(UV) run python -m pytest --cov=fastapi_todos tests/
 
 app: ## run the API with auto-reload
 	$(UV) run uvicorn fastapi_todos.main:app --reload --app-dir src
